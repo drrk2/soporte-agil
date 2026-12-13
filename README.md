@@ -8,5 +8,5 @@ App móvil (Expo / React Native + TypeScript) para gestionar solicitudes de sopo
 - Cuentas de prueba (contraseña `Soporte2026!`): `ana.torres@soporteagil.test` (coordinador), `carlos.ruiz@soporteagil.test` y `diana.lopez@soporteagil.test` (técnicos), `laura.mendez@soporteagil.test` (solicitante).
 
 ## Estructura
-- `app/` aplicación. `firestore.rules` reglas de seguridad. `tests/e2e-reglas.mjs` pruebas de CRUD y permisos contra Firestore. `scripts/seed.mjs` cuentas demo.
-- `npm run` en `app/`; pruebas: `cd app && node ../tests/e2e-reglas.mjs`.
+- `app/` aplicación. `firestore.rules` reglas de seguridad. `app/tests/e2e-reglas.mjs` pruebas de CRUD y permisos contra Firestore. `scripts/seed.mjs` cuentas demo.
+- `npm run` en `app/`; pruebas: `cd app && node tests/e2e-reglas.mjs`.
