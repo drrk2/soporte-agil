@@ -1,0 +1,114 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funciones auxiliares ----------
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().active == true;
+    }
+    function role() { return profile().role; }
+    function isCoord() { return active() && role() == 'coordinador'; }
+    function isTech() { return active() && role() == 'tecnico'; }
+    function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    function validText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    // ---------- Usuarios (RF01) ----------
+    match /users/{uid} {
+      allow read: if active() && (request.auth.uid == uid || isCoord());
+      // Autoregistro solo como solicitante activo; los roles los eleva el coordinador.
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'active'])
+        && request.resource.data.role == 'solicitante'
+        && request.resource.data.active == true
+        && validText(request.resource.data.name, 2, 80);
+      allow update: if isCoord() && request.auth.uid != uid && onlyChanges(['role', 'active'])
+        && request.resource.data.role in ['solicitante', 'tecnico', 'coordinador'];
+      allow delete: if false;
+    }
+
+    // ---------- Contador de folios ----------
+    match /meta/contador {
+      allow read: if active();
+      allow update: if active() && onlyChanges(['n']) && request.resource.data.n == resource.data.n + 1;
+      allow create, delete: if false;
+    }
+
+    // ---------- Solicitudes (RF02 - RF06) ----------
+    match /solicitudes/{sid} {
+      // Permite comprobar que un id aun no existe (reintento idempotente, RF08).
+      allow get: if active() && resource == null;
+      allow read: if isCoord()
+        || (active() && resource.data.solicitanteId == request.auth.uid)
+        || (isTech() && resource.data.tecnicoId == request.auth.uid);
+
+      // Crear (RF02): campos completos, estado Abierta, folio consecutivo.
+      allow create: if active() && role() == 'solicitante'
+        && request.resource.data.solicitanteId == request.auth.uid
+        && request.resource.data.estado == 'Abierta'
+        && request.resource.data.categoria in ['Impresora', 'Red', 'Correo', 'Equipo', 'Software', 'Otro']
+        && validText(request.resource.data.ubicacion, 3, 80)
+        && validText(request.resource.data.descripcion, 20, 500)
+        && request.resource.data.numero == getAfter(/databases/$(database)/documents/meta/contador).data.n
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if
+        // Coordinador: clasificar y asignar / reasignar (RF04)
+        (isCoord()
+          && resource.data.estado in ['Abierta', 'Asignada']
+          && request.resource.data.estado == 'Asignada'
+          && request.resource.data.prioridad in ['Alta', 'Media', 'Baja']
+          && request.resource.data.tecnicoId is string
+          && get(/databases/$(database)/documents/users/$(request.resource.data.tecnicoId)).data.role == 'tecnico'
+          && onlyChanges(['estado', 'prioridad', 'tecnicoId', 'tecnicoNombre', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time)
+        // Tecnico asignado: iniciar atencion (RF05)
+        || (isTech() && resource.data.tecnicoId == request.auth.uid
+          && resource.data.estado == 'Asignada' && request.resource.data.estado == 'En atencion'
+          && onlyChanges(['estado', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time)
+        // Tecnico asignado: resolver con solucion obligatoria (RF05)
+        || (isTech() && resource.data.tecnicoId == request.auth.uid
+          && resource.data.estado == 'En atencion' && request.resource.data.estado == 'Resuelta'
+          && validText(request.resource.data.solucion, 20, 500)
+          && onlyChanges(['estado', 'solucion', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time)
+        // Solicitante: confirmar o reabrir (RF06)
+        || (active() && resource.data.solicitanteId == request.auth.uid
+          && resource.data.estado == 'Resuelta'
+          && request.resource.data.estado in ['Cerrada', 'En atencion']
+          && onlyChanges(['estado', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time)
+        // Solicitante: corregir su reporte mientras sigue Abierta
+        || (active() && resource.data.solicitanteId == request.auth.uid
+          && resource.data.estado == 'Abierta' && request.resource.data.estado == 'Abierta'
+          && request.resource.data.categoria in ['Impresora', 'Red', 'Correo', 'Equipo', 'Software', 'Otro']
+          && validText(request.resource.data.ubicacion, 3, 80)
+          && validText(request.resource.data.descripcion, 20, 500)
+          && onlyChanges(['categoria', 'ubicacion', 'descripcion', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time);
+
+      // Borrar: el solicitante su reporte aun Abierto; el coordinador cualquiera.
+      allow delete: if isCoord()
+        || (active() && resource.data.solicitanteId == request.auth.uid && resource.data.estado == 'Abierta');
+
+      // ---------- Historial (RF07): solo se agrega, junto con el cambio ----------
+      match /eventos/{eid} {
+        allow read: if isCoord()
+          || (active() && get(/databases/$(database)/documents/solicitudes/$(sid)).data.solicitanteId == request.auth.uid)
+          || (isTech() && get(/databases/$(database)/documents/solicitudes/$(sid)).data.tecnicoId == request.auth.uid);
+        allow create: if active()
+          && request.resource.data.autorId == request.auth.uid
+          && request.resource.data.ts == request.time
+          && getAfter(/databases/$(database)/documents/solicitudes/$(sid)).data.updatedAt == request.time;
+        allow update: if false;
+        // Solo se eliminan junto con la solicitud padre
+        allow delete: if !existsAfter(/databases/$(database)/documents/solicitudes/$(sid));
+      }
+    }
+  }
+}
