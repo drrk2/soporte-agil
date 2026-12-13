@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>A8_JCSS</title>
+<style>
+@page { size: Letter; margin: 2.5cm; }
+body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.5; text-align: justify; color: #000; }
+h1 { font-size: 14pt; text-align: left; margin: 1.2em 0 .4em; }
+h2 { font-size: 12pt; text-align: left; margin: 1em 0 .3em; }
+h3 { font-size: 11pt; text-align: left; margin: .8em 0 .2em; font-style: italic; }
+p { margin: 0 0 .6em; }
+.portada { text-align: center; page-break-after: always; padding-top: 3cm; }
+.portada p { text-align: center; margin: 0 0 1.1em; }
+.portada .u { font-size: 14pt; font-weight: bold; }
+.portada .t { font-size: 16pt; font-weight: bold; margin-top: 2.5cm; }
+.pb { page-break-before: always; }
+figure { margin: .6em 0; text-align: center; page-break-inside: avoid; }
+figcaption { font-size: 10pt; line-height: 1.3; text-align: center; margin-top: .3em; }
+.row { display: flex; justify-content: center; gap: 8px; }
+.row img { width: 31%; border: 1px solid #999; }
+img.wide { width: 100%; border: 1px solid #999; }
+img.mid { width: 80%; border: 1px solid #999; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; line-height: 1.3; margin: .5em 0; page-break-inside: avoid; }
+th, td { border: 1px solid #555; padding: 3px 5px; text-align: left; vertical-align: top; }
+th { background: #e6e6e6; }
+pre { font-family: Consolas, monospace; font-size: 8.5pt; line-height: 1.25; background: #f3f3f3; border: 1px solid #aaa; padding: 6px; text-align: left; white-space: pre-wrap; page-break-inside: avoid; }
+.ref { padding-left: 1.2cm; text-indent: -1.2cm; text-align: left; }
+a { color: #000; }
+</style></head><body>
+
+<div class="portada">
+<p class="u">UNIVERSIDAD DEL VALLE DE MÉXICO</p>
+<p>Soluciones de programación móvil</p>
+<p class="t">Proyecto integrador, etapa 3: Desarrollo de la aplicación<br>Soporte Ágil – Aplicación móvil para la gestión de solicitudes de soporte técnico</p>
+<p style="margin-top:2.5cm">Actividad 8</p>
+<p>Julio César Salazar Serrano</p>
+<p style="margin-top:2cm">Guadalajara, Jalisco</p>
+<p>13 de diciembre de 2026</p>
+</div>
+
+<h1>Introducción</h1>
+<p>Este documento presenta la tercera etapa del proyecto integrador: el desarrollo de Soporte Ágil, una aplicación móvil con la que el personal de una empresa de 40 colaboradores reporta fallas de equipo, correo, red o software, y con la que el área de TI las asigna, atiende, resuelve y cierra. En la etapa 1 se levantaron los requisitos (RF01 a RF08 y RNF01 a RNF04) y en la etapa 2 se diseñaron las pantallas, la navegación por rol y el ciclo de vida de una solicitud (Abierta, Asignada, En atención, Resuelta y Cerrada).</p>
+<p>En esta etapa se implementó la aplicación con las operaciones de crear, recuperar, actualizar y borrar datos (CRUD), conectada a un servicio de base de datos en la nube. También se aplicaron pruebas de seguridad estáticas y dinámicas, y se corrigieron los hallazgos que se pudieron resolver. El documento describe la funcionalidad con un diagrama (apartado 3.1), la configuración del entorno con evidencias (3.2) y las pruebas de seguridad (3.3). Al final se incluyen los enlaces al repositorio y al archivo ejecutable, con una guía para verificar la aplicación.</p>
+
+<h1>Desarrollo</h1>
+<h2>Ajustes de tecnología respecto a la etapa 2</h2>
+<p>La etapa 2 propuso Android nativo con Kotlin y funciones en la nube. Para esta etapa se tomaron tres decisiones, todas justificadas por las condiciones reales de trabajo. Primero, la aplicación se desarrolló con Expo (React Native y TypeScript) porque el desarrollo se realiza en Windows y se dispone de un iPhone; Expo Go permite probar en ese teléfono sin una Mac (Expo, s. f.), y Expo ya figuraba como alternativa en la matriz de tecnología de la etapa 2. Segundo, el servicio en la nube es Firebase, con Authentication y Cloud Firestore en el plan gratuito Spark, una de las tres opciones que permite la consigna (Google, s. f.). Tercero, no se usaron Cloud Functions porque requieren un plan de pago; en su lugar, las reglas de seguridad de Firestore validan quién puede crear, modificar o borrar cada dato y qué transiciones de estado son válidas.</p>
+<p>Además, el archivo ejecutable que se entrega es un APK de Android. No se entrega IPA porque generarlo exige una cuenta de pago del programa de desarrolladores de Apple; el iPhone se utilizó solo para pruebas manuales con Expo Go. Por último, la consigna menciona un servicio de Google con inteligencia artificial: los requisitos de la etapa 1 dejaron la inteligencia artificial fuera del alcance, por lo que no se agregó ninguna función de ese tipo. El material de Google AI Studio se usó únicamente como apoyo (Olivares, 2026).</p>
+
+<h2>3.1 Descripción de la funcionalidad</h2>
+<p>La aplicación tiene tres roles: solicitante, técnico y coordinador. Cualquier persona puede registrarse, pero la cuenta nace siempre como solicitante; las reglas de Firestore rechazan cualquier otro rol al crearla, y solo el coordinador puede cambiar roles o deshabilitar cuentas desde la pestaña Usuarios. Los datos se guardan en tres colecciones: <i>users</i> (perfil y rol), <i>solicitudes</i> (cada reporte, con folio, categoría, ubicación, descripción, estado, prioridad y responsable) y <i>eventos</i> (historial de cada solicitud, como subcolección). El folio SA-000N lo genera un contador (<i>meta/contador</i>) dentro de una transacción, de modo que nunca se repite.</p>
+
+<h3>Operaciones CRUD</h3>
+<table>
+<tr><th style="width:17%">Operación</th><th>Funciones de la aplicación (archivo src/services/requests.ts y auth.tsx)</th><th style="width:30%">Quién puede y con qué condición</th></tr>
+<tr><td>Agregar (Create)</td><td><i>crearSolicitud</i>: transacción que toma el siguiente folio, crea la solicitud en estado Abierta y su primer evento de historial. También el alta de usuario en el registro.</td><td>Solicitante, para sí mismo. Un reintento con el mismo identificador de operación devuelve el mismo folio y no duplica.</td></tr>
+<tr><td>Recuperar (Read)</td><td><i>escucharSolicitudes</i>, <i>escucharSolicitud</i>, <i>escucharEventos</i>, <i>listarTecnicos</i>, <i>listarUsuarios</i>: lectura en tiempo real con filtros por estado y búsqueda por folio.</td><td>El solicitante solo ve las suyas; el técnico, las asignadas a él; el coordinador, todas.</td></tr>
+<tr><td>Actualizar (Update)</td><td><i>asignar</i>, <i>iniciarAtencion</i>, <i>resolver</i>, <i>confirmar</i>, <i>reabrir</i>, <i>editarReporte</i>, <i>cambiarRol</i>. Cada cambio y su evento de historial se escriben juntos en un lote atómico.</td><td>Solo transiciones válidas (por ejemplo, no se pasa de Abierta a Cerrada); resolver exige una solución escrita.</td></tr>
+<tr><td>Borrar (Delete)</td><td><i>borrarSolicitud</i>: elimina la solicitud y su historial en el mismo lote.</td><td>El solicitante, solo si está Abierta; el coordinador, siempre.</td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 640 330" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial" font-size="12">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#1A4DB3"/></marker></defs>
+<rect x="10" y="20" width="150" height="130" rx="8" fill="#E8EEFB" stroke="#1A4DB3"/>
+<text x="85" y="42" text-anchor="middle" font-weight="bold">App Soporte Ágil</text>
+<text x="85" y="62" text-anchor="middle">Expo / React Native</text>
+<text x="85" y="84" text-anchor="middle" font-size="11">Pantallas: Login, Lista,</text><text x="85" y="99" text-anchor="middle" font-size="11">Nuevo, Detalle, Asignar,</text><text x="85" y="114" text-anchor="middle" font-size="11">Panel, Usuarios, Perfil</text>
+<rect x="250" y="20" width="170" height="50" rx="8" fill="#FFF4E0" stroke="#E65100"/>
+<text x="335" y="42" text-anchor="middle" font-weight="bold">Firebase Authentication</text><text x="335" y="58" text-anchor="middle" font-size="11">correo y contraseña</text>
+<rect x="250" y="110" width="170" height="40" rx="8" fill="#F3E5F5" stroke="#7B1FA2"/>
+<text x="335" y="135" text-anchor="middle" font-weight="bold">Reglas de seguridad</text>
+<rect x="250" y="190" width="170" height="100" rx="8" fill="#E8F5E9" stroke="#2E7D32"/>
+<text x="335" y="212" text-anchor="middle" font-weight="bold">Cloud Firestore</text>
+<text x="335" y="234" text-anchor="middle" font-size="11">users · solicitudes</text><text x="335" y="250" text-anchor="middle" font-size="11">eventos (historial)</text><text x="335" y="266" text-anchor="middle" font-size="11">meta/contador (folio)</text>
+<rect x="480" y="190" width="150" height="100" rx="8" fill="#ECEFF1" stroke="#455A64"/>
+<text x="555" y="212" text-anchor="middle" font-weight="bold">Borrador local</text><text x="555" y="234" text-anchor="middle" font-size="11">AsyncStorage: guarda el</text><text x="555" y="250" text-anchor="middle" font-size="11">reporte si no hay red y</text><text x="555" y="266" text-anchor="middle" font-size="11">lo reenvía con el mismo opId</text>
+<line x1="160" y1="45" x2="248" y2="45" stroke="#1A4DB3" marker-end="url(#a)"/><text x="204" y="38" text-anchor="middle" font-size="10">1 inicia sesión</text>
+<line x1="160" y1="100" x2="248" y2="130" stroke="#1A4DB3" marker-end="url(#a)"/><text x="190" y="108" font-size="10">2 C, R, U, D</text>
+<line x1="335" y1="150" x2="335" y2="188" stroke="#7B1FA2" marker-end="url(#a)"/><text x="328" y="174" font-size="10" text-anchor="end">3 permite o rechaza</text>
+<line x1="248" y1="240" x2="100" y2="152" stroke="#2E7D32" marker-end="url(#a)" stroke-dasharray="4"/><text x="120" y="210" font-size="10">4 datos en tiempo real</text>
+<line x1="85" y1="150" x2="500" y2="195" stroke="#455A64" marker-end="url(#a)" stroke-dasharray="4"/><text x="430" y="172" font-size="10">sin red</text>
+</svg>
+<figcaption>Figura 1. Arquitectura y flujo de las operaciones CRUD. La aplicación nunca escribe en Firestore sin que las reglas de seguridad lo validen.</figcaption>
+</figure>
+
+<figure>
+<svg viewBox="0 0 640 150" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Arial" font-size="11">
+<defs><marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#333"/></marker></defs>
+<g text-anchor="middle" fill="#fff" font-weight="bold">
+<rect x="5" y="30" width="95" height="40" rx="20" fill="#607D8B"/><text x="52" y="55">Abierta</text>
+<rect x="135" y="30" width="95" height="40" rx="20" fill="#7B1FA2"/><text x="182" y="55">Asignada</text>
+<rect x="265" y="30" width="95" height="40" rx="20" fill="#E65100"/><text x="312" y="55">En atención</text>
+<rect x="395" y="30" width="95" height="40" rx="20" fill="#2E7D32"/><text x="442" y="55">Resuelta</text>
+<rect x="525" y="30" width="95" height="40" rx="20" fill="#424242"/><text x="572" y="55">Cerrada</text></g>
+<g stroke="#333" fill="none" marker-end="url(#b)">
+<line x1="100" y1="50" x2="133" y2="50"/><line x1="230" y1="50" x2="263" y2="50"/><line x1="360" y1="50" x2="393" y2="50"/><line x1="490" y1="50" x2="523" y2="50"/>
+<path d="M442,72 C442,120 312,120 312,72"/></g>
+<g text-anchor="middle" font-size="9.5"><text x="52" y="90">C: crear (solicitante)</text><text x="117" y="22">U: asignar</text><text x="247" y="22">U: iniciar</text><text x="377" y="22">U: resolver</text><text x="507" y="22">U: confirmar</text><text x="377" y="132">U: reabrir (conserva la solución)</text><text x="572" y="90">R: consulta del historial</text><text x="52" y="105">D: borrar (Abierta)</text></g>
+</svg>
+<figcaption>Figura 2. Estados de una solicitud y operación CRUD que provoca cada transición. El coordinador puede borrar en cualquier estado.</figcaption>
+</figure>
+
+<h2>3.2 Implementación</h2>
+<h3>Configuración del entorno</h3>
+<p>El entorno se configuró en Windows con las herramientas de la siguiente tabla. Las salidas siguientes son texto copiado de la terminal durante el trabajo. El proyecto de Firebase se creó con la línea de comandos y sus reglas se desplegaron con <i>firebase deploy</i>, según la documentación oficial (Google, s. f.).</p>
+<pre>$ node -v                      v24.15.0
+$ npm -v                       11.12.1
+$ firebase --version           15.39.0
+$ java -version                openjdk version "25.0.2" 2026-01-20
+$ adb --version                Android Debug Bridge version 1.0.41
+$ docker --version             Docker version 29.9.2, build a82e528
+
+$ cat .firebaserc              {"projects":{"default":"soporte-agil-uvm26"}}
+$ cat firebase.json            firestore (rules, indexes) + auth (emailPassword: true)
+
+$ cd app &amp;&amp; npx tsc --noEmit      (sin errores; código de salida 0)
+$ git remote -v                origin  https://github.com/drrk2/soporte-agil.git</pre>
+<table>
+<tr><th>Componente</th><th>Versión / detalle</th></tr>
+<tr><td>Expo, React Native, React</td><td>Expo 58, React Native 0.88, React 19, TypeScript 6</td></tr>
+<tr><td>Firebase (cliente)</td><td>firebase 13.5 (Authentication y Cloud Firestore)</td></tr>
+<tr><td>Proyecto en la nube</td><td>soporte-agil-uvm26, plan Spark</td></tr>
+<tr><td>APK</td><td>SoporteAgil-v1.0.apk, 45.7 MB, paquete mx.soporteagil.app, versión 1.0.0, firmado con una llave de publicación propia, Android 8.0 o superior</td></tr>
+<tr><td>Emulador</td><td>Pixel 6, Android 14 (API 34)</td></tr>
+</table>
+<p>El APK se compila con Gradle (<i>assembleRelease</i>) desde una ruta corta, porque las rutas largas de Windows (más de 260 caracteres) hacían fallar la compilación nativa; el procedimiento está en <i>scripts/build-apk.bat</i> dentro del repositorio.</p>
+
+<h3>Capturas de la aplicación en ejecución</h3>
+<p>Las siguientes capturas se tomaron con el APK final instalado en el emulador, conectado a la base de datos real de Firebase. Siguen el flujo del diagrama: inicio de sesión, creación de una solicitud (Create), su consulta con historial (Read) y las acciones que cada rol tiene disponibles (Update y Delete). En la barra inferior los iconos aparecen como recuadros porque la fuente de iconos no se empaquetó en esta compilación; es un defecto visual conocido que no afecta la navegación, ya que cada pestaña conserva su texto.</p>
+<figure><div class="row">
+<img src="../capturas/01-login.png"><img src="../capturas/02-login-llenado.png"><img src="../capturas/03-panel-coordinador.png"></div>
+<figcaption>Figura 3. Pantalla de acceso, credenciales capturadas y panel del coordinador (cuenta Ana Torres).</figcaption></figure>
+<figure><div class="row">
+<img src="../capturas/08-nuevo-reporte.png"><img src="../capturas/09-reporte-llenado.png"><img src="../capturas/10-reporte-enviado.png"></div>
+<figcaption>Figura 4. Agregar (Create): formulario vacío, formulario lleno y confirmación con el folio SA-0006 generado por la transacción.</figcaption></figure>
+<figure><div class="row">
+<img src="../capturas/11-lista-con-solicitud.png"><img src="../capturas/12-detalle-solicitante.png"><img src="../capturas/14-detalle-coordinador.png"></div>
+<figcaption>Figura 5. Recuperar (Read) y actualizar/borrar: lista del solicitante, detalle con historial y botones Editar y Eliminar, y detalle visto por el coordinador con el botón Asignar.</figcaption></figure>
+<figure><div class="row">
+<img src="../capturas/04-solicitudes-coordinador.png"><img src="../capturas/05-usuarios-coordinador.png"><img src="../capturas/06-perfil.png"></div>
+<figcaption>Figura 6. Vistas del coordinador: lista de solicitudes, administración de usuarios (cambio de rol y deshabilitar) y perfil con cierre de sesión.</figcaption></figure>
+
+<h2>3.3 Pruebas de seguridad</h2>
+<p>Se utilizó Mobile Security Framework (MobSF) versión 4.7.2, ejecutado en un contenedor de Docker, para el análisis estático del APK (Mobile Security Framework [MobSF], s. f.). Los criterios de revisión se tomaron del estándar OWASP MASVS (OWASP Foundation, 2023), y las prácticas generales, de los materiales de apoyo del curso (Argentesting, 2021; Grupo Babel, 2020; Testing Para Todos, 2020).</p>
+
+<h3>Pruebas estáticas</h3>
+<p>El primer análisis se hizo sobre la compilación inicial, firmada con la llave de depuración, y obtuvo 42 de 100 puntos, con 4 hallazgos altos y 15 advertencias. Con base en ese resultado se endureció la configuración de Android (script <i>scripts/endurecer_android.py</i>) y se volvió a analizar el APK final, que obtuvo 51 de 100, con 1 hallazgo alto y 15 advertencias.</p>
+<figure><img class="mid" src="../mobsf/capturas/01-escaneos-recientes.png"><figcaption>Figura 7. Escaneos recientes en MobSF: dos del APK final (51/100) y uno del inicial (42/100).</figcaption></figure>
+<figure><img class="mid" src="../mobsf/capturas/02-reporte-inicial-1.png"><figcaption>Figura 8. Reporte estático de la compilación inicial: 42/100, 4 hallazgos altos, certificado de depuración y SDK mínimo 24.</figcaption></figure>
+<figure><img class="mid" src="../mobsf/capturas/02-reporte-final-1.png"><figcaption>Figura 9. Reporte estático del APK final: 51/100, 1 hallazgo alto, certificado propio (UVM, Guadalajara) y SDK mínimo 26. Hash SHA-256 1914515054…504d15.</figcaption></figure>
+<table>
+<tr><th style="width:24%">Hallazgo (MobSF)</th><th style="width:12%">Inicial</th><th>Acción</th><th style="width:12%">Final</th></tr>
+<tr><td>APK firmado con certificado de depuración, con algoritmo vulnerable a colisiones</td><td>Alto (2)</td><td>Se generó una llave de publicación propia y se firmó el APK con ella.</td><td>Corregido</td></tr>
+<tr><td>Instalable en Android 7.0 sin parches (minSdk 24)</td><td>Alto</td><td>Se subió el SDK mínimo a 26 (Android 8.0).</td><td>Advertencia</td></tr>
+<tr><td>Copia de seguridad de datos permitida (allowBackup)</td><td>Advertencia</td><td>Se estableció allowBackup=false.</td><td>Corregido</td></tr>
+<tr><td>Permisos de lectura y escritura de almacenamiento y de superposición de pantalla</td><td>Advertencia</td><td>Se eliminaron del manifiesto; solo quedan INTERNET y VIBRATE.</td><td>Corregido</td></tr>
+<tr><td>Clave de API en el código JavaScript («secreto» codificado)</td><td>Alto</td><td>Falso positivo aceptado: la clave web de Firebase es un identificador público; el acceso a los datos lo controlan las reglas de Firestore y la autenticación.</td><td>Alto (aceptado)</td></tr>
+<tr><td>MD5/SHA-1, generador aleatorio inseguro, archivo temporal, SQL directo, WebView, receptor de perfil de AndroidX</td><td>Advertencias</td><td>Provienen de bibliotecas de React Native, Hermes, Expo y AndroidX, no del código propio; no se modificaron.</td><td>Sin cambio</td></tr>
+</table>
+<figure><img class="mid" src="../mobsf/capturas/02-reporte-final-3.png"><figcaption>Figura 10. Análisis del certificado y del manifiesto del APK final: 0 hallazgos altos en ambos; solo quedan 2 advertencias del manifiesto.</figcaption></figure>
+
+<h3>Pruebas dinámicas</h3>
+<p>El análisis dinámico propio de MobSF no se ejecutó: requiere configurar un emulador o dispositivo compatible con su analizador, y el emulador disponible era Android 14, sin esa configuración. Para no dejar la evaluación en tiempo real sin hacer, se realizaron dos pruebas dinámicas con la aplicación y el servicio en ejecución; no sustituyen al analizador dinámico de MobSF, y esta limitación se declara de forma explícita.</p>
+<p><b>Instrumentación del APK en el emulador.</b> Con el APK final ejecutándose, se consultó el sistema con Android Debug Bridge (evidencia completa en <i>entregables/evidencias/dinamico-adb.txt</i>). El resultado se resume así:</p>
+<pre>$ adb shell dumpsys package mx.soporteagil.app
+  versionName=1.0.0   minSdk=26   targetSdk=36
+  pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]      (sin DEBUGGABLE, sin ALLOW_BACKUP)
+
+$ adb shell run-as mx.soporteagil.app ls
+  run-as: package not debuggable: mx.soporteagil.app
+
+Permisos concedidos:  android.permission.INTERNET, android.permission.VIBRATE
+
+$ adb logcat -d | grep mx.soporteagil.app | grep -i "Soporte2026|idToken|refreshToken|Bearer"
+  (sin coincidencias con la contraseña ni con tokens; solo aparecen avisos del teclado del
+   sistema porque el campo es de tipo contraseña)</pre>
+<p>Esto indica que un tercero no puede entrar a los datos privados de la aplicación con <i>run-as</i>, que la aplicación pide solo los permisos necesarios y que no escribe contraseñas ni tokens en el registro del sistema.</p>
+<p><b>Intentos no autorizados contra el servicio en la nube.</b> El archivo <i>app/tests/e2e-reglas.mjs</i> inicia sesión con cuatro cuentas reales y ejecuta contra Firestore 19 operaciones, entre ellas las operaciones CRUD permitidas y las que deben ser rechazadas. Resultado: 19 pruebas aprobadas y 0 fallidas (bitácora en <i>entregables/evidencias/e2e-reglas.log</i>).</p>
+<table>
+<tr><th>Intento</th><th>Resultado esperado y obtenido</th></tr>
+<tr><td>Solicitante se asigna un técnico</td><td>permission-denied</td></tr>
+<tr><td>Salto de estado Abierta a Cerrada</td><td>permission-denied</td></tr>
+<tr><td>Técnico cambia su propio rol</td><td>permission-denied</td></tr>
+<tr><td>Técnico no asignado lee o atiende una solicitud ajena</td><td>permission-denied</td></tr>
+<tr><td>Solicitante consulta solicitudes de otros</td><td>permission-denied</td></tr>
+<tr><td>Crear un evento de historial sin cambiar la solicitud; editar o borrar eventos</td><td>permission-denied</td></tr>
+<tr><td>Resolver sin escribir la solución</td><td>permission-denied</td></tr>
+<tr><td>Solicitante borra una solicitud ya cerrada</td><td>permission-denied</td></tr>
+<tr><td>Reintento de creación con el mismo identificador de operación</td><td>Devuelve el mismo folio (SA-0005), sin duplicar</td></tr>
+<tr><td>Crear, leer, actualizar (asignar, confirmar) y borrar con el rol correcto</td><td>Operación aceptada</td></tr>
+</table>
+
+<h3>Limitaciones</h3>
+<p>No se ejecutó el analizador dinámico de MobSF. La clave de Firebase sigue marcada como hallazgo alto por MobSF; una protección adicional sería restringirla a la aplicación Android o activar App Check, lo cual no se hizo. Las advertencias restantes pertenecen a bibliotecas de terceros. Los iconos de la barra inferior no se muestran en el APK final, como se explicó en el apartado 3.2.</p>
+
+<h2>Repositorio, ejecutable y guía de verificación</h2>
+<table>
+<tr><td style="width:22%">Repositorio</td><td><a href="https://github.com/drrk2/soporte-agil">https://github.com/drrk2/soporte-agil</a> (público, rama master)</td></tr>
+<tr><td>APK</td><td><a href="https://github.com/drrk2/soporte-agil/releases/tag/v1.0">https://github.com/drrk2/soporte-agil/releases/tag/v1.0</a> (archivo SoporteAgil-v1.0.apk; también va en el ZIP de entrega). SHA-256: 1914515054734a0aa03c758682571048a9e6932cb7f42cfbfadc18831c504d15</td></tr>
+</table>
+<p><b>Cómo verificar la aplicación.</b> (1) Instalar el APK en un teléfono o emulador Android 8.0 o superior y abrir Soporte Ágil. (2) Iniciar sesión con la cuenta de solicitante <i>laura.mendez@soporteagil.test</i> y contraseña <i>Soporte2026!</i>; crear un reporte con el botón Nuevo reporte y comprobar que aparece el folio. (3) Abrir la solicitud para ver el historial y los botones Editar y Eliminar. (4) Cerrar sesión e ingresar como coordinador (<i>ana.torres@soporteagil.test</i>, misma contraseña): asignar la solicitud a un técnico desde Detalle y revisar la pestaña Usuarios. (5) Ingresar como técnico (<i>carlos.ruiz@soporteagil.test</i> o <i>diana.lopez@soporteagil.test</i>) para iniciar la atención y resolver. (6) Para ejecutar las pruebas de reglas: <i>cd app, npm install, node tests/e2e-reglas.mjs</i>. En iPhone o Android también se puede abrir con Expo Go mediante <i>npx expo start</i>. Las cuentas son de demostración y no contienen datos reales.</p>
+
+<h1>Conclusiones</h1>
+<p>Soporte Ágil cumple con las cuatro operaciones del CRUD sobre una base de datos en la nube y respeta los roles y el ciclo de vida definidos en la etapa 2. La decisión de validar los permisos con reglas de Firestore, en lugar de funciones en la nube, permitió mantener el proyecto sin costo y quedó respaldada por 19 pruebas contra el servicio real. El análisis estático con MobSF permitió mejorar la puntuación de 42 a 51 puntos y eliminar tres de los cuatro hallazgos altos; el restante es un falso positivo documentado. Como trabajo futuro quedan el análisis dinámico con MobSF, la restricción de la clave de Firebase, la corrección de los iconos y la distribución para iPhone con una cuenta de desarrollador.</p>
+
+<h1 class="pb">Referencias</h1>
+<p class="ref">Argentesting. (2021, 22 de octubre). <i>Desarrollo seguro sobre aplicaciones móviles</i> [Video]. YouTube. https://www.youtube.com/watch?v=k5xOeh3WON4</p>
+<p class="ref">Expo. (s. f.). <i>Expo documentation</i>. https://docs.expo.dev/</p>
+<p class="ref">Google. (s. f.). <i>Firebase documentation</i>. https://firebase.google.com/docs</p>
+<p class="ref">Grupo Babel. (2020, 19 de agosto). <i>Herramientas para pruebas de seguridad de aplicaciones</i> [Video]. YouTube. https://www.youtube.com/watch?v=G4HoSGUaF2Y</p>
+<p class="ref">Mobile Security Framework. (s. f.). <i>MobSF documentation</i>. https://mobsf.github.io/docs/</p>
+<p class="ref">Olivares, R. (2026). <i>Crea y publica tu app web gratis con Google AI Studio 2</i> [Video]. YouTube. https://www.youtube.com/watch?v=H-GyEVbmPyc</p>
+<p class="ref">OWASP Foundation. (2023). <i>OWASP mobile application security verification standard (MASVS)</i>. https://mas.owasp.org/MASVS/</p>
+<p class="ref">Salazar Serrano, J. C., &amp; Salas Guzmán, N. (2026). <i>Proyecto integrador etapa 2: Soporte Ágil</i> [Trabajo no publicado]. Universidad del Valle de México.</p>
+<p class="ref">Testing Para Todos. (2020, 11 de agosto). <i>Cómo hacer TESTING de una APP</i> [Video]. YouTube. https://www.youtube.com/watch?v=miRs8XlZRcI</p>
+</body></html>

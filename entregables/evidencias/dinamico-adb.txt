@@ -1,0 +1,35 @@
+== 1. Fecha/dispositivo ==
+Sun Dec 13 10:57:14     2026
+sdk_gphone64_x86_64
+14
+
+== 2. dumpsys package (banderas del APK instalado) ==
+    codePath=/data/app/~~lBuaQYb3gsPE7CGSeB3OKA==/mx.soporteagil.app-rFKCfywSs2pwvTG7T0mRXA==
+    versionCode=1 minSdk=26 targetSdk=36
+    versionName=1.0.0
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+
+== 3. run-as (debe fallar si la app NO es depurable) ==
+run-as: package not debuggable: mx.soporteagil.app
+
+== 4. Permisos solicitados/concedidos ==
+      android.permission.INTERNET
+      android.permission.VIBRATE
+      android.permission.INTERNET: granted=true
+      android.permission.VIBRATE: granted=true
+
+== 5. logcat: busqueda de credenciales o tokens filtrados (debe quedar vacio) ==
+12-13 15:44:54.983   180   189 I keystore2: system/security/keystore2/src/authorization.rs:143 - on_lock_screen_event(r#UNLOCK, user_id=0, password.is_some()=false, unlocking_sids=Some([]))
+12-13 15:44:59.926   543   563 I LockSettingsService: Unwrapping synthetic password for unsecured user 0
+12-13 15:45:00.956   543   572 I CredManSysServiceImpl: CredentialManagerServiceImpl constructed for: com.google.android.gms/.auth.api.credentials.credman.service.PasswordAndPasskeyService
+12-13 15:45:00.956   543   572 I CredManSysServiceImpl: newServiceInfoLocked, mInfo null, com.google.android.gms/com.google.android.gms.auth.api.credentials.credman.service.PasswordAndPasskeyService
+12-13 15:45:01.204   543   705 E BackupPasswordManager: Unable to read backup pw version
+(fin de busqueda; lineas arriba = hallazgos)
+
+== 6. logcat: lineas de la app ==
+162
+
+== 7. logcat filtrado: lineas que mencionan la app Y credenciales/tokens (debe ser 0) ==
+16
+(Nota: las 16 lineas de la seccion 7 son del teclado del sistema (GoogleInputMethodService/AndroidIME: el campo es de tipo Password) y del volcado de accesibilidad de uiautomator. Ninguna contiene la contrasena ni un token: la app no escribe credenciales en logcat. Las de la seccion 5 son servicios del sistema Android.)
