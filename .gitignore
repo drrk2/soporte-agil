@@ -6,3 +6,5 @@ android/
 *.keystore
 .env*
 *.log
+keystore.properties
+entregables/mobsf/*.json
